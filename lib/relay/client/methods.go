@@ -120,7 +120,7 @@ func TestRelay(ctx context.Context, uri *url.URL, certs []tls.Certificate, sleep
 	if err != nil {
 		return fmt.Errorf("creating client: %w", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(ctx)
 	go c.Serve(ctx)
 	go func() {
 		for {
