@@ -101,7 +101,7 @@ type statsFetchResult struct {
 
 func refreshStats() {
 	mut.RLock()
-	relays := append(permanentRelays, knownRelays...)
+	relays := allRelaysLocked()
 	mut.RUnlock()
 
 	now := time.Now()
@@ -121,7 +121,7 @@ func refreshStats() {
 
 			results <- statsFetchResult{
 				relay: rel,
-				stats: fetchStats(rel),
+				stats: stats,
 			}
 		})
 	}
@@ -169,6 +169,7 @@ func fetchStats(relay *relay) *stats {
 	if err != nil {
 		return nil
 	}
+	defer response.Body.Close()
 
 	var stats stats
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxJSONBodyBytes)).Decode(&stats); err != nil {

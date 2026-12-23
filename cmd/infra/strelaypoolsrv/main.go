@@ -296,6 +296,19 @@ func withAPIMetrics(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// allRelaysLocked returns a new slice holding every permanent and known
+// relay. It must be called with mut held (for reading or writing).
+//
+// Note that the result must be built into a fresh slice: appending
+// knownRelays directly onto permanentRelays would write into
+// permanentRelays' spare capacity and corrupt the shared slice.
+func allRelaysLocked() []*relay {
+	relays := make([]*relay, 0, len(permanentRelays)+len(knownRelays))
+	relays = append(relays, permanentRelays...)
+	relays = append(relays, knownRelays...)
+	return relays
+}
+
 // handleEndpointFull returns the relay list with full metadata and
 // statistics. Large, and expensive.
 func handleEndpointFull(rw http.ResponseWriter, r *http.Request) {
@@ -303,9 +316,7 @@ func handleEndpointFull(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Set("Access-Control-Allow-Origin", "*")
 
 	mut.RLock()
-	relays := make([]*relay, len(permanentRelays)+len(knownRelays))
-	n := copy(relays, permanentRelays)
-	copy(relays[n:], knownRelays)
+	relays := allRelaysLocked()
 	bs, _ := json.Marshal(map[string][]*relay{
 		"relays": relays,
 	})

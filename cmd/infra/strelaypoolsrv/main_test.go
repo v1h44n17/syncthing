@@ -104,3 +104,29 @@ func TestSlimURL(t *testing.T) {
 		}
 	}
 }
+
+// Regression test: building the combined relay list must return an
+// independent slice. `append(permanentRelays, knownRelays...)` returns a slice
+// backed by permanentRelays' spare capacity, so two such lists built from the
+// same globals alias each other -- the second build silently rewrites the
+// known-relay entries of the first (and races when both run under mut.RLock).
+func TestAllRelaysLockedReturnsIndependentSlice(t *testing.T) {
+	if want := len(permanentRelays) + len(knownRelays); want > cap(permanentRelays) {
+		t.Fatalf("test setup failed: need cap(permanentRelays) >= %d, have %d",
+			want, cap(permanentRelays))
+	}
+
+	first := allRelaysLocked()
+	firstKnown := first[len(permanentRelays)]
+
+	// A second reader builds the same list while knownRelays has changed.
+	saved := knownRelays[0]
+	t.Cleanup(func() { knownRelays[0] = saved })
+	knownRelays[0] = &relay{URL: "replaced"}
+	allRelaysLocked()
+
+	if got := first[len(permanentRelays)]; got != firstKnown {
+		t.Errorf("first relay list was mutated by a later build: %q -> %q",
+			firstKnown.URL, got.URL)
+	}
+}
